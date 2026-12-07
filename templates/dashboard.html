@@ -1,15 +1,78 @@
-{% extends "base.html" %}{% block title %}Dashboard · VolunteerTrack{% endblock %}
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard - VolunteerTrack{% endblock %}
+
 {% block content %}
-<div class="page-heading"><div><span class="eyebrow">YOUR VOLUNTEER JOURNEY</span><h1>Hello, {{ g.user.name.split()[0] }} 👋</h1><p class="muted">Here is a summary of your recorded activities.</p></div><a class="btn" href="{{ url_for('new_activity') }}">＋ Log an activity</a></div>
-<div class="stats">
-  <div class="stat-card"><span>Approved hours</span><strong>{{ "%.1f"|format(totals.approved) }}</strong><small>Verified contribution</small></div>
-  <div class="stat-card"><span>Pending hours</span><strong>{{ "%.1f"|format(totals.pending) }}</strong><small>Waiting for review</small></div>
-  <div class="stat-card"><span>Activities submitted</span><strong>{{ totals.count }}</strong><small>All statuses</small></div>
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">YOUR VOLUNTEER JOURNEY</span>
+        <h1>Hello, {{ g.user.name.split()[0] }}!</h1>
+        <p class="muted">Here is a summary of your recorded activities.</p>
+    </div>
+    <a class="btn" href="{{ url_for('new_activity') }}">+ Log an activity</a>
 </div>
-<div class="section-heading"><h2>Your activities</h2><span class="muted">{{ activities|length }} total</span></div>
+
+<div class="stats">
+    <div class="stat-card">
+        <span>Approved hours</span>
+        <strong>{{ "%.1f"|format(totals.approved_hours) }}</strong>
+        <small>Verified contribution</small>
+    </div>
+    <div class="stat-card">
+        <span>Pending hours</span>
+        <strong>{{ "%.1f"|format(totals.pending_hours) }}</strong>
+        <small>Waiting for review</small>
+    </div>
+    <div class="stat-card">
+        <span>Activities submitted</span>
+        <strong>{{ totals.activities_count }}</strong>
+        <small>All statuses</small>
+    </div>
+</div>
+
+<div class="section-heading">
+    <h2>Your activities</h2>
+    <span class="muted">{{ activities|length }} total</span>
+</div>
+
 {% if activities %}
-<div class="table-wrap"><table><thead><tr><th>Activity</th><th>Organization</th><th>Date</th><th>Hours</th><th>Status</th></tr></thead><tbody>
-{% for a in activities %}<tr><td><strong>{{ a.title }}</strong><div class="subtext">{{ a.description or '' }}</div></td><td>{{ a.organization }}</td><td>{{ a.activity_date }}</td><td>{{ "%.1f"|format(a.hours) }}</td><td><span class="status {{ a.status|lower }}">{{ a.status }}</span></td></tr>{% endfor %}
-</tbody></table></div>
-{% else %}<div class="empty"><div>🌿</div><h3>Your story starts here</h3><p>You haven't submitted any activities yet.</p><a class="btn" href="{{ url_for('new_activity') }}">Log your first activity</a></div>{% endif %}
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Activity</th>
+                <th>Organization</th>
+                <th>Date</th>
+                <th>Hours</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in activities %}
+            <tr>
+                <td>
+                    <strong>{{ a.title }}</strong>
+                    <div class="subtext">{{ a.description or '' }}</div>
+                </td>
+                <td>{{ a.organization }}</td>
+                <td>{{ a.activity_date }}</td>
+                <td>{{ "%.1f"|format(a.hours) }}</td>
+                <td>
+                    <span class="status {{ a.status|lower }}">{{ a.status }}</span>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty">
+    <div>🌿</div>
+    <h3>Your story starts here</h3>
+    <p>You haven't submitted any activities yet.</p>
+    <a class="btn" href="{{ url_for('new_activity') }}">Log your first activity</a>
+</div>
+{% endif %}
 {% endblock %}
+
