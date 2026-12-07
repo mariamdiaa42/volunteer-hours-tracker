@@ -1,7 +1,6 @@
-
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import wraps
 
 from flask import (
@@ -22,8 +21,7 @@ DATABASE = os.path.join(BASE_DIR, "volunteer_tracker.db")
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get(
-    "SECRET_KEY",
-    "change-this-secret-before-production",
+    "SECRET_KEY", "change-this-secret-before-production"
 )
 
 
@@ -45,30 +43,30 @@ def close_db(error=None):
 def init_db():
     db = sqlite3.connect(DATABASE)
     db.execute("PRAGMA foreign_keys = ON")
-    db.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL,
-            role TEXT NOT NULL DEFAULT 'volunteer'
-        );
 
-        CREATE TABLE IF NOT EXISTS activities (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            title TEXT NOT NULL,
-            organization TEXT NOT NULL,
-            activity_date TEXT NOT NULL,
-            hours REAL NOT NULL CHECK(hours > 0 AND hours <= 24),
-            description TEXT,
-            status TEXT NOT NULL DEFAULT 'Pending',
-            created_at TEXT NOT NULL,
-            FOREIGN KEY(user_id) REFERENCES users(id)
-        );
-        """
-    )
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'volunteer'
+    );
+
+    CREATE TABLE IF NOT EXISTS activities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        organization TEXT NOT NULL,
+        activity_date TEXT NOT NULL,
+        hours REAL NOT NULL CHECK(hours > 0 AND hours <= 24),
+        description TEXT,
+        status TEXT NOT NULL DEFAULT 'Pending',
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+    """)
+
     db.commit()
     db.close()
 
@@ -76,6 +74,7 @@ def init_db():
 @app.before_request
 def load_user():
     g.user = None
+
     if session.get("user_id"):
         g.user = get_db().execute(
             "SELECT id, name, email, role FROM users WHERE id = ?",
@@ -89,6 +88,7 @@ def login_required(view):
         if not g.user:
             flash("Please log in first.", "warning")
             return redirect(url_for("login"))
+
         return view(*args, **kwargs)
 
     return wrapped
@@ -113,6 +113,7 @@ def admin_required(view):
 def index():
     if g.user:
         return redirect(url_for("dashboard"))
+
     return render_template("index.html")
 
 
@@ -140,8 +141,10 @@ def register():
                 """,
                 (name, email, generate_password_hash(password)),
             )
+
             db.commit()
             session["user_id"] = cur.lastrowid
+
             flash("Account created. Welcome!", "success")
             return redirect(url_for("dashboard"))
 
@@ -165,6 +168,7 @@ def login():
         if user and check_password_hash(user["password_hash"], password):
             session.clear()
             session["user_id"] = user["id"]
+
             flash("You are now logged in.", "success")
             return redirect(url_for("dashboard"))
 
@@ -177,6 +181,7 @@ def login():
 def logout():
     session.clear()
     flash("You have been logged out.", "info")
+
     return redirect(url_for("index"))
 
 
@@ -261,11 +266,12 @@ def new_activity():
                 activity_date,
                 hours,
                 description,
-                datetime.now(timezone.utc).isoformat(),
+                datetime.now(UTC).isoformat(),
             ),
         )
 
         get_db().commit()
+
         flash(
             "Your volunteer activity was submitted for review.",
             "success",
@@ -280,10 +286,9 @@ def new_activity():
 def admin():
     activities = get_db().execute(
         """
-        SELECT
-            activities.*,
-            users.name AS volunteer_name,
-            users.email AS volunteer_email
+        SELECT activities.*,
+               users.name AS volunteer_name,
+               users.email AS volunteer_email
         FROM activities
         JOIN users ON users.id = activities.user_id
         ORDER BY
@@ -311,6 +316,7 @@ def review_activity(activity_id, action):
         "UPDATE activities SET status = ? WHERE id = ?",
         (status, activity_id),
     )
+
     get_db().commit()
 
     if cur.rowcount:
@@ -332,7 +338,7 @@ init_db()
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
-        port=int(os.environ.get("PORT", "5000")),
+        port=int(os.environ.get("PORT", 5000)),
         debug=True,
     )
 
