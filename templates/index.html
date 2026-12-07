@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div>
+    <span class="eyebrow">MAKE YOUR TIME COUNT</span>
+    <h1>Every hour makes<br><span>a difference.</span></h1>
+    <p class="lead">A simple place to record your volunteering, submit hours for approval, and see the impact you have made.</p>
+    <div class="actions"><a class="btn" href="{{ url_for('register') }}">Get started</a><a class="btn btn-outline" href="{{ url_for('login') }}">I have an account</a></div>
+  </div>
+  <div class="hero-card"><div class="big-icon">🌱</div><h3>Your impact, clearly tracked</h3><p>Submit activities and follow their approval status.</p><div class="mini-stat"><strong>24/7</strong><span>Access your record</span></div></div>
+</section>
+<section class="features">
+  <article><div class="feature-icon">📝</div><h3>Log activities</h3><p>Record the organization, date, hours and details of each activity.</p></article>
+  <article><div class="feature-icon">✓</div><h3>Review & approve</h3><p>Administrators review submitted activities before hours are counted.</p></article>
+  <article><div class="feature-icon">📊</div><h3>Track progress</h3><p>See approved and pending hours in your personal dashboard.</p></article>
+</section>
+{% endblock %}

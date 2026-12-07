@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Log in · VolunteerTrack{% endblock %}
+{% block content %}<div class="form-wrap"><div class="form-card"><span class="eyebrow">WELCOME BACK</span><h1>Log in</h1><p class="muted">Continue tracking your impact.</p>
+<form method="post">
+<label>Email address<input type="email" name="email" required placeholder="you@example.com"></label>
+<label>Password<input type="password" name="password" required placeholder="Your password"></label>
+<button class="btn full" type="submit">Log in</button>
+</form><p class="form-foot">New here? <a href="{{ url_for('register') }}">Create an account</a></p></div></div>{% endblock %}
