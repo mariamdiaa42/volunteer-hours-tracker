@@ -21,9 +21,7 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "volunteer_tracker.db")
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get(
-    "SECRET_KEY", "change-this-secret-before-production"
-)
+app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key")
 
 
 def get_db():
@@ -35,86 +33,90 @@ def get_db():
 
 
 @app.teardown_appcontext
-def close_db(error=None):
+def close_db(exception=None):
     db = g.pop("db", None)
     if db is not None:
         db.close()
 
 
 def init_db():
-    db = sqlite3.connect(DATABASE)
-    db.execute("PRAGMA foreign_keys = ON")
+    db = get_db()
 
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        email TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'volunteer'
-    );
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'volunteer'
+        )
+        """
+    )
 
-    CREATE TABLE IF NOT EXISTS activities (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        title TEXT NOT NULL,
-        organization TEXT NOT NULL,
-        activity_date TEXT NOT NULL,
-        hours REAL NOT NULL CHECK(hours > 0 AND hours <= 24),
-        description TEXT,
-        status TEXT NOT NULL DEFAULT 'Pending',
-        created_at TEXT NOT NULL,
-        FOREIGN KEY(user_id) REFERENCES users(id)
-    );
-    """)
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS activities (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            organization TEXT NOT NULL,
+            activity_date TEXT NOT NULL,
+            hours REAL NOT NULL CHECK(hours > 0 AND hours <= 24),
+            description TEXT,
+            status TEXT NOT NULL DEFAULT 'Pending',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+        """
+    )
 
     db.commit()
-    db.close()
 
 
 @app.before_request
 def load_user():
+    user_id = session.get("user_id")
     g.user = None
 
-    if session.get("user_id"):
+    if user_id is not None:
         g.user = get_db().execute(
-            "SELECT id, name, email, role FROM users WHERE id = ?",
-            (session["user_id"],),
+            "SELECT * FROM users WHERE id = ?",
+            (user_id,),
         ).fetchone()
 
 
 def login_required(view):
     @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not g.user:
-            flash("Please log in first.", "warning")
+    def wrapped_view(**kwargs):
+        if g.user is None:
+            flash("Please log in first.", "error")
             return redirect(url_for("login"))
+        return view(**kwargs)
 
-        return view(*args, **kwargs)
-
-    return wrapped
+    return wrapped_view
 
 
 def admin_required(view):
     @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not g.user:
+    def wrapped_view(**kwargs):
+        if g.user is None:
+            flash("Please log in first.", "error")
             return redirect(url_for("login"))
 
         if g.user["role"] != "admin":
-            flash("This page is for administrators only.", "danger")
+            flash("This page is for administrators only.", "error")
             return redirect(url_for("dashboard"))
 
-        return view(*args, **kwargs)
+        return view(**kwargs)
 
-    return wrapped
+    return wrapped_view
 
 
 @app.route("/")
 def index():
     if g.user:
         return redirect(url_for("dashboard"))
-
     return render_template("index.html")
 
 
@@ -125,32 +127,28 @@ def register():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
-        if not name or not email or len(password) < 8:
-            flash(
-                "Enter your name, a valid email, and a password "
-                "of at least 8 characters.",
-                "danger",
-            )
+        if not name or not email or not password:
+            flash("Please fill in all required fields.", "error")
             return render_template("register.html")
 
+        db = get_db()
+
         try:
-            db = get_db()
-            cur = db.execute(
+            cursor = db.execute(
                 """
-                INSERT INTO users(name, email, password_hash)
-                VALUES (?, ?, ?)
+                INSERT INTO users (name, email, password_hash, role)
+                VALUES (?, ?, ?, 'volunteer')
                 """,
                 (name, email, generate_password_hash(password)),
             )
-
             db.commit()
-            session["user_id"] = cur.lastrowid
-
-            flash("Account created. Welcome!", "success")
+            session.clear()
+            session["user_id"] = cursor.lastrowid
+            flash("Account created successfully.", "success")
             return redirect(url_for("dashboard"))
 
         except sqlite3.IntegrityError:
-            flash("That email is already registered.", "danger")
+            flash("This email is already registered.", "error")
 
     return render_template("register.html")
 
@@ -166,14 +164,16 @@ def login():
             (email,),
         ).fetchone()
 
-        if user and check_password_hash(user["password_hash"], password):
-            session.clear()
-            session["user_id"] = user["id"]
+        if user is None or not check_password_hash(
+            user["password_hash"], password
+        ):
+            flash("Incorrect email or password.", "error")
+            return render_template("login.html")
 
-            flash("You are now logged in.", "success")
-            return redirect(url_for("dashboard"))
-
-        flash("Email or password is incorrect.", "danger")
+        session.clear()
+        session["user_id"] = user["id"]
+        flash("Logged in successfully.", "success")
+        return redirect(url_for("dashboard"))
 
     return render_template("login.html")
 
@@ -181,8 +181,7 @@ def login():
 @app.route("/logout")
 def logout():
     session.clear()
-    flash("You have been logged out.", "info")
-
+    flash("You have been logged out.", "success")
     return redirect(url_for("index"))
 
 
@@ -193,9 +192,10 @@ def dashboard():
 
     activities = db.execute(
         """
-        SELECT * FROM activities
+        SELECT *
+        FROM activities
         WHERE user_id = ?
-        ORDER BY activity_date DESC, id DESC
+        ORDER BY created_at DESC
         """,
         (g.user["id"],),
     ).fetchall()
@@ -203,15 +203,11 @@ def dashboard():
     totals = db.execute(
         """
         SELECT
-            COALESCE(
-                SUM(CASE WHEN status='Approved' THEN hours ELSE 0 END),
-                0
-            ) AS approved,
-            COALESCE(
-                SUM(CASE WHEN status='Pending' THEN hours ELSE 0 END),
-                0
-            ) AS pending,
-            COUNT(*) AS count
+            COALESCE(SUM(CASE WHEN status = 'Approved'
+                THEN hours ELSE 0 END), 0) AS approved_hours,
+            COALESCE(SUM(CASE WHEN status = 'Pending'
+                THEN hours ELSE 0 END), 0) AS pending_hours,
+            COUNT(*) AS activities_count
         FROM activities
         WHERE user_id = ?
         """,
@@ -231,30 +227,26 @@ def new_activity():
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         organization = request.form.get("organization", "").strip()
-        activity_date = request.form.get("activity_date", "")
+        activity_date = request.form.get("activity_date", "").strip()
         description = request.form.get("description", "").strip()
 
         try:
             hours = float(request.form.get("hours", "0"))
-        except ValueError:
+        except (TypeError, ValueError):
             hours = 0
 
-        if (
-            not title
-            or not organization
-            or not activity_date
-            or not (0 < hours <= 24)
-        ):
-            flash(
-                "Complete all required fields. Hours must be greater "
-                "than 0 and no more than 24.",
-                "danger",
-            )
-            return render_template("activity_form.html")
+        if not title or not organization or not activity_date:
+            flash("Please fill in all required fields.", "error")
+            return render_template("new_activity.html")
 
-        get_db().execute(
+        if not 0 < hours <= 24:
+            flash("Hours must be greater than 0 and at most 24.", "error")
+            return render_template("new_activity.html")
+
+        db = get_db()
+        db.execute(
             """
-            INSERT INTO activities(
+            INSERT INTO activities (
                 user_id, title, organization, activity_date,
                 hours, description, status, created_at
             )
@@ -270,16 +262,12 @@ def new_activity():
                 datetime.now(UTC).isoformat(),
             ),
         )
+        db.commit()
 
-        get_db().commit()
-
-        flash(
-            "Your volunteer activity was submitted for review.",
-            "success",
-        )
+        flash("Activity submitted successfully.", "success")
         return redirect(url_for("dashboard"))
 
-    return render_template("activity_form.html")
+    return render_template("new_activity.html")
 
 
 @app.route("/admin")
@@ -287,61 +275,61 @@ def new_activity():
 def admin():
     activities = get_db().execute(
         """
-        SELECT activities.*,
-               users.name AS volunteer_name,
-               users.email AS volunteer_email
+        SELECT
+            activities.*,
+            users.name AS user_name,
+            users.email AS user_email
         FROM activities
-        JOIN users ON users.id = activities.user_id
-        ORDER BY
-            CASE status WHEN 'Pending' THEN 0 ELSE 1 END,
-            activity_date DESC
+        JOIN users ON activities.user_id = users.id
+        ORDER BY activities.created_at DESC
         """
     ).fetchall()
 
     return render_template("admin.html", activities=activities)
 
 
-@app.route(
-    "/admin/activity/<int:activity_id>/<action>",
-    methods=["POST"],
-)
+@app.route("/admin/activity/<int:activity_id>/<action>", methods=["POST"])
 @admin_required
-def review_activity(activity_id, action):
+def update_activity(activity_id, action):
     if action not in ("approve", "reject"):
-        flash("Invalid review action.", "danger")
+        flash("Invalid action.", "error")
         return redirect(url_for("admin"))
 
     status = "Approved" if action == "approve" else "Rejected"
 
-    cur = get_db().execute(
+    db = get_db()
+    activity = db.execute(
+        "SELECT id FROM activities WHERE id = ?",
+        (activity_id,),
+    ).fetchone()
+
+    if activity is None:
+        flash("Activity not found.", "error")
+        return redirect(url_for("admin"))
+
+    db.execute(
         "UPDATE activities SET status = ? WHERE id = ?",
         (status, activity_id),
     )
+    db.commit()
 
-    get_db().commit()
-
-    if cur.rowcount:
-        flash(f"Activity {status.lower()}.", "success")
-    else:
-        flash("Activity not found.", "danger")
-
+    flash(f"Activity {status.lower()} successfully.", "success")
     return redirect(url_for("admin"))
 
 
 @app.route("/health")
 def health():
-    return {"status": "ok"}, 200
+    return {"status": "ok"}
 
 
-init_db()
+with app.app_context():
+    init_db()
 
 
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", "5000")),
-        debug=True,
-    )
+    port = int(os.environ.get("PORT", "5000"))
+    app.run(host="0.0.0.0", port=port, debug=False)
+
 
 
 
