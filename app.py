@@ -92,6 +92,7 @@ def login_required(view):
         if g.user is None:
             flash("Please log in first.", "error")
             return redirect(url_for("login"))
+
         return view(**kwargs)
 
     return wrapped_view
@@ -117,6 +118,7 @@ def admin_required(view):
 def index():
     if g.user:
         return redirect(url_for("dashboard"))
+
     return render_template("index.html")
 
 
@@ -142,8 +144,10 @@ def register():
                 (name, email, generate_password_hash(password)),
             )
             db.commit()
+
             session.clear()
             session["user_id"] = cursor.lastrowid
+
             flash("Account created successfully.", "success")
             return redirect(url_for("dashboard"))
 
@@ -172,6 +176,7 @@ def login():
 
         session.clear()
         session["user_id"] = user["id"]
+
         flash("Logged in successfully.", "success")
         return redirect(url_for("dashboard"))
 
@@ -203,10 +208,14 @@ def dashboard():
     totals = db.execute(
         """
         SELECT
-            COALESCE(SUM(CASE WHEN status = 'Approved'
-                THEN hours ELSE 0 END), 0) AS approved_hours,
-            COALESCE(SUM(CASE WHEN status = 'Pending'
-                THEN hours ELSE 0 END), 0) AS pending_hours,
+            COALESCE(
+                SUM(CASE WHEN status = 'Approved'
+                    THEN hours ELSE 0 END), 0
+            ) AS approved_hours,
+            COALESCE(
+                SUM(CASE WHEN status = 'Pending'
+                    THEN hours ELSE 0 END), 0
+            ) AS pending_hours,
             COUNT(*) AS activities_count
         FROM activities
         WHERE user_id = ?
@@ -240,15 +249,25 @@ def new_activity():
             return render_template("new_activity.html")
 
         if not 0 < hours <= 24:
-            flash("Hours must be greater than 0 and at most 24.", "error")
+            flash(
+                "Hours must be greater than 0 and at most 24.",
+                "error",
+            )
             return render_template("new_activity.html")
 
         db = get_db()
+
         db.execute(
             """
             INSERT INTO activities (
-                user_id, title, organization, activity_date,
-                hours, description, status, created_at
+                user_id,
+                title,
+                organization,
+                activity_date,
+                hours,
+                description,
+                status,
+                created_at
             )
             VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?)
             """,
@@ -262,6 +281,7 @@ def new_activity():
                 datetime.now(UTC).isoformat(),
             ),
         )
+
         db.commit()
 
         flash("Activity submitted successfully.", "success")
@@ -288,7 +308,10 @@ def admin():
     return render_template("admin.html", activities=activities)
 
 
-@app.route("/admin/activity/<int:activity_id>/<action>", methods=["POST"])
+@app.route(
+    "/admin/activity/<int:activity_id>/<action>",
+    methods=["POST"],
+)
 @admin_required
 def update_activity(activity_id, action):
     if action not in ("approve", "reject"):
@@ -298,6 +321,7 @@ def update_activity(activity_id, action):
     status = "Approved" if action == "approve" else "Rejected"
 
     db = get_db()
+
     activity = db.execute(
         "SELECT id FROM activities WHERE id = ?",
         (activity_id,),
@@ -313,7 +337,10 @@ def update_activity(activity_id, action):
     )
     db.commit()
 
-    flash(f"Activity {status.lower()} successfully.", "success")
+    flash(
+        f"Activity {status.lower()} successfully.",
+        "success",
+    )
     return redirect(url_for("admin"))
 
 
@@ -329,6 +356,7 @@ with app.app_context():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=False)
+
 
 
 
