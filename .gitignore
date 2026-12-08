@@ -5,3 +5,5 @@ venv/
 .env
 volunteer_tracker.db
 .DS_Store
+
+.coverage
