@@ -1,13 +1,15 @@
-# Definition of Done — Volunteer Hours Tracker
+# Definition of Done - Volunteer Hours Tracker
 
 ## Purpose
 
-A Jira Story is considered Done only when the agreed acceptance criteria are satisfied, the implementation is reviewed, and the change is integrated without breaking the application.
+A Jira Story is considered **Done** only when its agreed acceptance criteria are satisfied, the implementation has been reviewed, and the change has been integrated without breaking the application.
 
-## Definition of Done checklist
+This checklist applies to each Story. The team should verify the relevant items before moving that Story to **Done** in Jira.
 
-- [ ] The Story's scope and acceptance criteria are clear and linked to the relevant Jira issue.
-- [ ] All applicable Given–When–Then acceptance criteria have been implemented and verified.
+## Definition of Done Checklist
+
+- [ ] The Story scope and acceptance criteria are clear and linked to the relevant Jira issue.
+- [ ] All applicable Given-When-Then acceptance criteria have been implemented and verified.
 - [ ] The change works with the existing Flask application and SQLite data model.
 - [ ] Input validation and role-based access rules are covered where relevant.
 - [ ] Automated tests have been added or updated for the changed behavior.
@@ -23,29 +25,31 @@ A Jira Story is considered Done only when the agreed acceptance criteria are sat
   python -m behave
   ```
 
-- [ ] Ruff passes for application, tests, and BDD steps:
+- [ ] Ruff passes for the application, tests, and BDD steps:
 
   ```powershell
   python -m ruff check app.py tests/ features/
   ```
 
-- [ ] The overall app coverage is at least 80% (the most recently reported local result was 96.77%; re-run tests for the current revision).
+- [ ] Overall application test coverage is at least 80%. The most recently reported local result was 96.77%; rerun the tests for the revision being reviewed.
 - [ ] A teammate has reviewed the change through a Pull Request, or the team has documented why a review was not applicable.
-- [ ] The change is merged into `main`; no unfinished work or unresolved merge conflict remains.
-- [ ] Relevant setup, user, or developer documentation has been updated.
-- [ ] No passwords, access tokens, private keys, personal data, or local database files have been committed.
-- [ ] The GitHub Actions workflow is green for the merged commit.
-- [ ] The deployed application is smoke-tested when the change affects deployed behavior.
+- [ ] The change is merged into `main`, with no unfinished work or unresolved merge conflicts remaining for this Story.
+- [ ] Relevant setup, user, or developer documentation has been updated when needed.
+- [ ] No passwords, access tokens, private keys, sensitive personal data, or local database files have been committed.
+- [ ] GitHub Actions is green for the merged commit.
+- [ ] The deployed application has been smoke-tested when the change affects deployed behavior.
 
-## Story closure
+## Evidence Required Before Closing a Story
 
-Before moving a Story to Done in Jira, the assignee should add a short completion note containing:
+Before moving a Story to **Done** in Jira, the assignee should add a short completion note containing:
 
 1. What changed.
-2. Which tests were run and their result.
+2. Which tests were run and their results.
 3. The Pull Request or commit link.
 4. Any known limitation or follow-up issue.
 
-## Team agreement
+## Team Agreement
 
-This is a proposed project DoD. The Product Owner, Scrum Master, and Developers should review and agree to it before treating it as the team's formally adopted Definition of Done.
+This is a proposed project Definition of Done. The Product Owner, Scrum Master, and Developers should review and agree to it before treating it as the team's formally adopted Definition of Done.
+
+The checklist is not evidence that every Story or team activity has already been completed. Each item should be checked only when it has actually been verified for the relevant Story.
