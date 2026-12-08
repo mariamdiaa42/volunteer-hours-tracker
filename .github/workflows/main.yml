@@ -1,4 +1,3 @@
-
 name: Volunteer Tracker Tests
 
 on:
@@ -26,11 +25,16 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Lint
-        run: ruff check app.py tests/
+        run: |
+          ruff check app.py tests/ features/
 
-      - name: Run tests with coverage
+      - name: Run Pytest with Coverage
         run: |
           PYTHONPATH=. pytest -v \
             --cov=app \
             --cov-report=term-missing \
             --cov-fail-under=80
+
+      - name: Run Gherkin Scenarios
+        run: |
+          python -m behave
